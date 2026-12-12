@@ -92,6 +92,14 @@
             "Magento\\Tools\\Sanity\\": "dev/build/publication/sanity/Magento/Tools/Sanity/"
         }
     },
+    "scripts": {
+        "post-install-cmd": [
+            "bash patches/appliquer.sh"
+        ],
+        "post-update-cmd": [
+            "bash patches/appliquer.sh"
+        ]
+    },
     "minimum-stability": "stable",
     "prefer-stable": true,
     "repositories": [
