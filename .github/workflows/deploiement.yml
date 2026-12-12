@@ -54,6 +54,30 @@ jobs:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
 
+      # Bloquant : une dépendance touchée par un avis de sécurité connu arrête le build. Les exceptions acceptées sont
+      # justifiées dans shop/composer.json (config.policy.advisories.ignore-id). Les patchs Adobe de extra.patches
+      # sont appliqués par composer install ci-dessus, qui échoue si l'un d'eux ne s'applique pas.
+      - name: Audit de sécurité des dépendances
+        working-directory: shop
+        run: composer audit --locked --no-dev --abandoned=ignore
+
+      # Bloquant : l'outil d'Adobe (installé par le patch de juillet 2026) compare les patchs en place au registre
+      # d'Adobe. Un patch publié par Adobe et absent de shop/patches/appliquer.sh arrête le build.
+      - name: Patchs de sécurité Adobe
+        working-directory: shop
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          php vendor/bin/patch-status --no-cache > "$RUNNER_TEMP/patch-status.json"
+          php -r '
+            $d = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
+            $ok = array_filter($d["vulnerability_status"], fn ($v) => in_array($v["status"], ["PROTECTED", "NOT_APPLICABLE"], true));
+            printf("Base %s, %d patchs appliqués, %d CVE suivies\n", $d["base_version"], count($d["applied_patches"]), count($d["vulnerability_status"]));
+            if ($d["missing_patches"] !== [] || count($ok) !== count($d["vulnerability_status"])) {
+                echo "Patchs manquants : " . json_encode($d["missing_patches"]) . PHP_EOL;
+                exit(1);
+            }' "$RUNNER_TEMP/patch-status.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Fontes originales (Fontshare, empreintes vérifiées)
         run: deploy/fontes.sh
 
