@@ -1800,11 +1800,10 @@ galerie* « Oui », coller le jeton, saisir l'**identifiant du compte** (le num�
 section 2 de l'application Meta), enregistrer ; puis `mage madameaiguille:instagram:sync` et `mage
 madameaiguille:env:check --serveur`. Le jeton n'est jamais saisi en ligne de commande ni dans le dépôt.
 
-**Côté Meta** (09/11/2026, corrigé le 12/12/2026 après l'incident) : l'interface ne propose plus la « connexion
+**Côté Meta** (09/11/2026, revu le 12/12/2026) : l'interface ne propose plus la « connexion
 Instagram » seule. Le jeton est celui d'une **connexion de l'application « Mme Aiguille » au portefeuille d'entreprise**
 (*Facebook Login for Business*), générée à partir d'une **configuration** qui fixe ses droits. Celle de novembre
-accordait bien plus que la lecture (publicités, publication, commentaires, messages) : c'est ce jeton qui a été volé
-en décembre 2026. Depuis le 12/12, la configuration **« Galerie Instagram (lecture) »** n'accorde que
+accordait bien plus que la lecture (publicités, publication, commentaires, messages). Depuis le 12/12, la configuration **« Galerie Instagram (lecture) »** n'accorde que
 `instagram_basic`, sur le seul élément *Comptes Instagram*, jeton sans expiration.
 
 - **Regénérer** : *developers.facebook.com › Mme Aiguille › Cas d'utilisation › Gérer les messages et les contenus

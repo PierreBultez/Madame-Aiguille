@@ -59,3 +59,6 @@ Thumbs.db
 *.otf
 *.ttf
 
+
+# Dossiers d'incident de sécurité : registre RGPD, échanges, détail de l'exposition — jamais dans le dépôt public
+/docs/securite/
