@@ -102,9 +102,14 @@ if [ -r "$IDENT" ]; then
     . "$IDENT"   # SMTP_USER, SMTP_PASS, DESTINATAIRE
     N="$(mktemp)"; chmod 600 "$N"
     printf 'machine smtp-relay.brevo.com login %s password %s\n' "$SMTP_USER" "$SMTP_PASS" > "$N"
-    printf 'From: Serveur Madame Aiguille <serveur@madame-aiguille.fr>\nTo: %s\nSubject: %s\nContent-Type: text/plain; charset=UTF-8\n\n%s\n' \
-        "$DESTINATAIRE" "$SUJET" "$CORPS" | curl -sS --max-time 30 --url smtp://smtp-relay.brevo.com:587 --ssl-reqd \
-        --netrc-file "$N" --mail-from serveur@madame-aiguille.fr --mail-rcpt "$DESTINATAIRE" --upload-file - \
+    # Expéditeur déjà validé dans Brevo (celui de la boutique) : une autre adresse est acceptée puis bloquée
+    EXP=contact@madame-aiguille.fr
+    SUJET_MIME="=?UTF-8?B?$(printf '%s' "$SUJET" | base64 -w0)?="
+    printf 'From: Serveur Madame Aiguille <%s>\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <%s.detection@madame-aiguille.fr>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s\r\n' \
+        "$EXP" "$DESTINATAIRE" "$SUJET_MIME" "$(LC_ALL=C date -R)" "$(date +%s%N)" "$CORPS" \
+        | curl -sS --max-time 30 --url smtp://smtp-relay.brevo.com:587 --ssl-reqd \
+        --netrc-file "$N" --mail-from "$EXP" --mail-rcpt "$DESTINATAIRE" --upload-file - \
+        && echo "$DATE email accepté par Brevo pour $DESTINATAIRE" >> "$JOURNAL" \
         || echo "$DATE ÉCHEC de l'envoi de l'email" >> "$JOURNAL"
     rm -f "$N"
 else

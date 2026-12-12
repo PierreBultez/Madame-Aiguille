@@ -46,9 +46,11 @@ printf '  administration protégée       %s inclusion(s) du fichier d accès (a
 printf '  /media/x.php                  %s (attendu 404)\n' "$(statut /media/x.php)"
 printf '  /static/x.phtml               %s (attendu 404)\n' "$(statut /static/x.phtml)"
 printf '  /rest/V1/directory/currency   %s (attendu 200)\n' "$(statut /rest/V1/directory/currency)"
-# 60 requêtes rapides depuis le serveur : au-delà de la pointe de 30, nginx doit répondre 429
-CODES="$(for _ in $(seq 1 60); do statut /rest/V1/directory/currency; echo; done | sort | uniq -c | xargs)"
-echo "  rafale de 60 sur /rest        $CODES (attendu : environ 30 × 200 puis des 429)"
+# 80 requêtes simultanées depuis le serveur (en série, la limite se recharge entre deux) : au-delà de la pointe de 30,
+# nginx doit répondre 429
+CODES="$(seq 1 80 | xargs -P 40 -I{} curl -s -o /dev/null -w '%{http_code}\n' --max-time 15 \
+    --resolve "$DOMAINE:443:127.0.0.1" "https://$DOMAINE/rest/V1/directory/currency" | sort | uniq -c | xargs)"
+echo "  rafale de 80 sur /rest        $CODES (attendu : une trentaine de 200, le reste en 429)"
 if [ "$(statut /)" != 200 ]; then
     echo "ATTENTION : l'accueil ne répond plus 200. Retour arrière : sudo cp $COPIE $CONF && sudo nginx -t && sudo systemctl reload nginx"
 fi
