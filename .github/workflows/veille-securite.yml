@@ -1,0 +1,101 @@
+# Veille de sécurité hebdomadaire : patchs Adobe publiés, failles exploitées (catalogue KEV de la CISA), avis de
+# sécurité sur les dépendances. Une action requise ouvre une issue « Veille sécurité » (ou la complète si elle est
+# déjà ouverte) et fait échouer le run : GitHub prévient Pierre par email dans les deux cas.
+#
+# Le dépôt est public : l'issue et le journal ne citent que des identifiants publics (patchs, CVE), déjà déductibles
+# de shop/patches/. Aucun secret n'est affiché.
+# Test volontaire de l'alerte : Run workflow avec la case « Simuler une alerte » (revue trimestrielle).
+name: Veille sécurité
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # chaque lundi, 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      simuler:
+        description: Simuler une alerte (test de la chaîne de notification)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: veille-securite
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    name: Veille
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, hash, iconv, intl, mbstring, openssl, pdo_mysql, simplexml, soap, sockets, sodium, xsl, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('shop/composer.lock') }}
+
+      # Installe aussi les patchs Adobe (post-install-cmd) : patch-status lit l'état réellement obtenu
+      - name: Dépendances PHP
+        working-directory: shop
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress
+
+      - name: Sources de la veille
+        working-directory: shop
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          php vendor/bin/patch-status --no-cache > "$RUNNER_TEMP/patch-status.json"
+          curl -fsS --retry 3 -o "$RUNNER_TEMP/kev.json" \
+            https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+          composer audit --locked --no-dev --abandoned=ignore --format=json > "$RUNNER_TEMP/audit.json" || true
+          composer show --all --no-interaction magento/product-community-edition 2>/dev/null \
+            | sed -n 's/^versions *: *//p' > "$RUNNER_TEMP/versions.txt" || true
+
+      - name: Simulation d'alerte
+        if: inputs.simuler
+        run: |
+          php -r '$d = json_decode(file_get_contents($argv[1]), true);
+                  $d["missing_patches"][] = ["id" => "SIMULATION-pas-une-vraie-alerte"];
+                  file_put_contents($argv[1], json_encode($d));' "$RUNNER_TEMP/patch-status.json"
+
+      - name: Rapport
+        id: rapport
+        run: |
+          set +e
+          php .github/scripts/veille-securite.php "$RUNNER_TEMP/patch-status.json" "$RUNNER_TEMP/kev.json" \
+            "$RUNNER_TEMP/audit.json" "$RUNNER_TEMP/versions.txt" > "$RUNNER_TEMP/rapport.md"
+          code=$?
+          set -e
+          [ "$code" -le 1 ] || exit "$code"
+          cat "$RUNNER_TEMP/rapport.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "action=$([ "$code" -eq 1 ] && echo oui || echo non)" >> "$GITHUB_OUTPUT"
+
+      - name: Issue « Veille sécurité »
+        if: steps.rapport.outputs.action == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create veille-securite --color B60205 --description "Alerte de la veille de sécurité" 2>/dev/null || true
+          numero="$(gh issue list --label veille-securite --state open --json number --jq '.[0].number')"
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body-file "$RUNNER_TEMP/rapport.md"
+          else
+            gh issue create --title "Veille sécurité : action requise" --label veille-securite \
+              --assignee "${{ github.repository_owner }}" --body-file "$RUNNER_TEMP/rapport.md"
+          fi
+          echo "::error::Veille sécurité : action requise (voir l'issue « Veille sécurité »)"
+          exit 1
