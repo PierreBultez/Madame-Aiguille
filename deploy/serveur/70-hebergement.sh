@@ -56,11 +56,11 @@ sudo certbot certificates --cert-name "$DOMAIN" 2>/dev/null | grep -E 'Domains|E
 # première version en place
 sudo install -m 0644 "$HERE/nginx/madame-aiguille.conf" /etc/nginx/sites-available/madame-aiguille
 
-# 6. Journaux de Magento : rotation hebdomadaire, huit semaines
+# 6. Journaux de Magento : rotation hebdomadaire, treize semaines (90 jours, 71-conservation-journaux.sh)
 sudo tee /etc/logrotate.d/madame-aiguille >/dev/null <<EOF
 $BASE/shared/var/log/*.log {
     weekly
-    rotate 8
+    rotate 13
     compress
     delaycompress
     missingok
