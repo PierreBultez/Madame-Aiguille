@@ -14,7 +14,16 @@
             "php-http/discovery": true
         },
         "preferred-install": "dist",
-        "sort-packages": true
+        "sort-packages": true,
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-xn7j-m1zk-v6f1": "laminas-filter 2.x imposé par Magento 2.4.9 ; DecompressArchive non utilisé sur des archives externes. À revoir avec 2.4.9-p1.",
+                    "PKSA-f9j7-4qg7-xnh7": "predis 2.x imposé par Magento 2.4.9 ; Valkey en nœud simple, ni cluster ni réplication. À revoir avec 2.4.9-p1.",
+                    "PKSA-b567-hr8h-6y87": "predis 2.x imposé par Magento 2.4.9 ; commande MONITOR jamais utilisée. À revoir avec 2.4.9-p1."
+                }
+            }
+        }
     },
     "version": "2.4.9",
     "require": {
