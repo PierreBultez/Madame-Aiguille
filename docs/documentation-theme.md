@@ -1786,7 +1786,7 @@ mènent vers les publications (nouvel onglet).
 | Rôle | Fichier |
 |---|---|
 | Réglages : activation, **jeton chiffré** (section propre, ressource ACL `MadameAiguille_Instagram::config` hors du rôle « Atelier »), nombre de publications (4) | `etc/adminhtml/system.xml`, `etc/config.xml` (`backend_model` Encrypted : sans lui, la configuration rend le jeton chiffré), `Model/Config.php` |
-| Client de l'API, erreurs sans jeton ni URL. **Deux sortes de jetons** : « IG… » (connexion Instagram) → `graph.instagram.com/me/media`, 60 jours, renouvelé ; **connexion unifiée** (utilisateur système, seule offerte aux applications récentes, dont « Mme Aiguille ») → `graph.facebook.com/v26.0/{identifiant du compte}/media`, **sans expiration**, avec le réglage *Identifiant du compte Instagram* (#38) | `Model/Api/GraphClient.php` ; doublure locale `StubClient` (jeton `doublure-locale`, mode développeur seulement) via `ClientRouter` |
+| Client de l'API, erreurs sans jeton ni URL. **Deux sortes de jetons** : « IG… » (connexion Instagram) → `graph.instagram.com/me/media`, 60 jours, renouvelé ; **connexion de l'application au portefeuille** (*Facebook Login for Business*, configuration « Galerie Instagram (lecture) », seule offerte aux applications récentes, dont « Mme Aiguille ») → `graph.facebook.com/v26.0/{identifiant du compte}/media`, **sans expiration**, avec le réglage *Identifiant du compte Instagram* (#38) | `Model/Api/GraphClient.php` ; doublure locale `StubClient` (jeton `doublure-locale`, mode développeur seulement) via `ClientRouter` |
 | Choix des publications (plus récentes, une image par publication : première d'un carrousel, vignette d'une vidéo), texte alternatif tiré de la légende | `Model/Feed/Selection.php` |
 | Images copiées dans `pub/media/madameaiguille/instagram/`, carrées, 640 px ; WebP converti en JPEG (GD de Magento ne le lit pas) | `Model/Feed/ImageStore.php` |
 | Synchronisation, liste mémorisée dans la table `flag`, purge de l'accueil si elle change ; en cas d'échec, la galerie précédente reste | `Model/Feed/{Synchronizer,Storage,FlushGalleryCache}.php`, cron `madameaiguille_instagram_sync` (toutes les 3 h, à la 17ᵉ minute) |
@@ -1800,11 +1800,24 @@ galerie* « Oui », coller le jeton, saisir l'**identifiant du compte** (le num�
 section 2 de l'application Meta), enregistrer ; puis `mage madameaiguille:instagram:sync` et `mage
 madameaiguille:env:check --serveur`. Le jeton n'est jamais saisi en ligne de commande ni dans le dépôt.
 
-**Côté Meta** (09/11/2026) : l'interface ne propose plus la « connexion Instagram » seule ; on passe par *Cas
-d'utilisation › Gérer les messages et les contenus sur Instagram › Personnaliser › API setup with Unified login*,
-section **2. Générez des tokens d'accès** (compte ajouté comme testeur Instagram, connexion par Céline). La section 1
-(configuration, URL de redirection), les webhooks, le contrôle app et la publication de l'application ne servent pas :
-l'application reste « Non publiée ».
+**Côté Meta** (09/11/2026, corrigé le 12/12/2026 après l'incident) : l'interface ne propose plus la « connexion
+Instagram » seule. Le jeton est celui d'une **connexion de l'application « Mme Aiguille » au portefeuille d'entreprise**
+(*Facebook Login for Business*), générée à partir d'une **configuration** qui fixe ses droits. Celle de novembre
+accordait bien plus que la lecture (publicités, publication, commentaires, messages) : c'est ce jeton qui a été volé
+en décembre 2026. Depuis le 12/12, la configuration **« Galerie Instagram (lecture) »** n'accorde que
+`instagram_basic`, sur le seul élément *Comptes Instagram*, jeton sans expiration.
+
+- **Regénérer** : *developers.facebook.com › Mme Aiguille › Cas d'utilisation › Gérer les messages et les contenus
+  sur Instagram › Personnaliser › API setup*, configuration « Galerie Instagram (lecture) » choisie, section **2**,
+  lien « Générer un token » face au compte `madame.aiguille` ; la fenêtre de connexion Meta se valide avec le compte
+  qui administre le portefeuille. Copier le jeton (`EAA…`), le coller dans l'administration, puis
+  `mage madameaiguille:instagram:sync`. Ne jamais élargir les droits de la configuration : la galerie ne fait que lire.
+- **Révoquer** (fuite, départ, doute) : *business.facebook.com › Paramètres d'entreprise › Intégrations ›
+  Applications connectées* → « Mme Aiguille » → supprimer. Meta refuse aussitôt l'ancien jeton ; en générer un
+  nouveau comme ci-dessus.
+
+Les webhooks, le contrôle app et la publication de l'application ne servent pas : l'application reste « Non
+publiée ».
 
 **Recette locale** (09/11/2026, doublure) : 4 images de 640 px copiées, accueil à 1440 px identique à l'ancienne
 galerie, 390 px en deux colonnes sans débordement, repli sur le bloc quand la synchronisation est coupée, renouvellement

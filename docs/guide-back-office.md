@@ -316,3 +316,7 @@ n'avait pas l'information ; ajoutez-la dans vos réponses ou les notes libres, p
 
 - Une action irréversible (avoir, annulation) : prenez le temps de relire le montant et la commande.
 - Un message d'erreur, une page qui ne s'ouvre pas, un réglage introuvable : notez l'heure et la page, et prévenez Pierre.
+- **Quelque chose d'inhabituel côté sécurité** : un email d'alerte ou de connexion que vous n'attendiez pas, un compte
+  administrateur ou une page que vous n'avez pas créés, un texte étrange sur la boutique, une demande de mot de passe
+  ou de code par email ou téléphone : **ne cliquez sur aucun lien, ne répondez pas, ne supprimez rien**, et appelez
+  Pierre le jour même. Pierre ne vous demandera jamais votre mot de passe ni votre code de double authentification.
