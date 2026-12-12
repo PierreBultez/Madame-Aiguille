@@ -4,7 +4,8 @@
 #
 # 1. Branche les éléments partagés : app/etc/env.php, var/, pub/media/.
 # 2. Si la base ou la configuration importée doivent évoluer : mode maintenance, sauvegarde de la base, puis
-#    setup:upgrade --keep-generated (le code généré vient du build). Sinon, aucune coupure.
+#    setup:upgrade --keep-generated (le code généré vient du build). Sinon, aucune coupure. Une maintenance déjà
+#    active avant la bascule (incident, intervention) n'est jamais levée par ce script.
 # 3. Lien current changé atomiquement, PHP-FPM rechargé (OPcache), caches vidés (Varnish compris).
 # 4. Contrôle d'environnement ; garde les cinq dernières versions.
 #
@@ -38,6 +39,13 @@ rm -rf "$DIR/var" "$DIR/pub/media"
 ln -sfn "$BASE/shared/var" "$DIR/var"
 ln -sfn "$BASE/shared/pub/media" "$DIR/pub/media"
 
+# Maintenance déjà active (incident, intervention en cours) : la bascule ne doit pas la lever d'elle-même
+DEJA_EN_MAINTENANCE=0
+if magento maintenance:status | grep -q "is enabled"; then
+    DEJA_EN_MAINTENANCE=1
+    echo "Maintenance déjà active avant la bascule : elle restera active."
+fi
+
 # setup:db:status / app:config:status : 0 = à jour, 2 = mise à jour nécessaire, autre = erreur
 NEEDS_UPGRADE=0
 for check in setup:db:status app:config:status; do
@@ -65,8 +73,11 @@ sudo systemctl reload "$FPM"
 # nginx inclut current/nginx.conf.sample : relu à chaque version
 sudo nginx -t -q && sudo systemctl reload nginx || echo "nginx -t en échec : configuration nginx non rechargée"
 magento cache:flush
-if [ "$NEEDS_UPGRADE" -eq 1 ]; then
+if [ "$NEEDS_UPGRADE" -eq 1 ] && [ "$DEJA_EN_MAINTENANCE" -eq 0 ]; then
     magento maintenance:disable
+fi
+if [ "$DEJA_EN_MAINTENANCE" -eq 1 ]; then
+    echo "Maintenance laissée active : la lever à la main (bin/magento maintenance:disable) une fois l'intervention finie."
 fi
 
 echo "Version en ligne : $RELEASE"
