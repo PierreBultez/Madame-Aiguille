@@ -10,7 +10,7 @@ Scripts autonomes (10 à 65) :
 ssh <vps> 'bash -s' < deploy/serveur/<script>.sh
 ```
 
-Scripts qui ont besoin des gabarits et de `deploy/bascule.sh` (70, 80, 90, 96 et 99) : le dossier `deploy/` est envoyé dans un
+Scripts qui ont besoin des gabarits et de `deploy/bascule.sh` (70, 74, 80, 90, 96 et 99) : le dossier `deploy/` est envoyé dans un
 répertoire temporaire du serveur, puis supprimé.
 
 ```bash
@@ -34,6 +34,11 @@ tar -C deploy -cz . | ssh <vps> 'D=$(mktemp -d) && tar -C "$D" -xz && bash "$D/s
 | `70-hebergement.sh` | Utilisateur `madame-aiguille`, arborescence, pool PHP-FPM, réglages MariaDB, certificat `madame-aiguille.fr` + `www`, rotation des journaux | à jouer |
 | `80-installer-magento.sh <version>` | Installation neuve dans une version envoyée par GitHub Actions, réglages du serveur, VCL, cron, mise en ligne, activation nginx | appliqué le 10/10/2026 |
 | `90-acces-admin.sh <ip> [<ip>…]` | Administration : IP autorisées ou mot de passe HTTP (`satisfy any`) ; rejouable pour changer la liste | à jouer, après le mot de passe |
+| `71-conservation-journaux.sh` | Journaux nginx 90 jours, Magento 13 semaines (preuves pour un incident) | appliqué le 12/12/2026 |
+| `72-rotation-secrets.sh` | Nouveaux mots de passe MariaDB et RabbitMQ de la boutique, `env.php` réécrit, connexions vérifiées, sessions et caches vidés ; aucun secret affiché. Maintenance active et cron arrêté exigés | appliqué le 12/12/2026 (incident) |
+| `74-durcissement-nginx.sh` | Réinstalle `nginx/madame-aiguille.conf` : limitation de débit de `/rest` et `/graphql` (5/s par IP, pointes de 30, sinon 429), aucun script servi sous `/media/` ou `/static/`. Copie, `nginx -t`, retour arrière, contrôles (accueil, 404, rafale) | à jouer |
+| `75-rabbitmq-local.sh` | RabbitMQ n'écoute plus qu'en local : AMQP 127.0.0.1:5672, interface web 15672 désactivée, distribution Erlang (25672) et epmd (4369) sur la boucle locale. Coupure de quelques secondes ; retour arrière automatique si la boutique ne se connecte plus | à jouer |
+| `76-detection-quotidienne.sh` | Détection quotidienne d'une compromission à 06:40 (scripts dans `media`/`var`, code modifié après la bascule, injection dans les journaux, comptes administrateurs, intégrations, `<script>` dans les contenus, crontab et processus du pool) ; email d'alerte, et « rien à signaler » chaque lundi. Identifiants SMTP : commande ci-dessous | à jouer, après les identifiants |
 
 ### Accès à l'administration
 
@@ -57,6 +62,16 @@ Matomo (`/var/www/matomo`) tourne sous son propre utilisateur `matomo`, sans acc
 
 Ports locaux : MariaDB 3306, OpenSearch 9200, Valkey 6379 / 6380 / 6381, Varnish 6081 (admin 6082), nginx backend 8080,
 RabbitMQ 5672. Aucun n'est ouvert par le pare-feu, qui n'autorise que SSH, 80, 443 et les services des autres sites.
+
+### Identifiants d'envoi de la détection quotidienne (76)
+
+Une **clé SMTP Brevo dédiée** (Brevo › SMTP & API › SMTP › « Générer une nouvelle clé SMTP », nommée
+« Détection serveur »), distincte de celle de la boutique : on peut la révoquer seule. Fichier root en 600, hors dépôt,
+saisi sans écho :
+
+```bash
+ssh -t <vps> 'sudo install -d -m 700 /root/.config && read -rp "Identifiant SMTP Brevo : " U && read -rsp "Clé SMTP : " P && echo && read -rp "Email destinataire : " D && printf "SMTP_USER=%q\nSMTP_PASS=%q\nDESTINATAIRE=%q\n" "$U" "$P" "$D" | sudo tee /root/.config/madame-aiguille-detection >/dev/null && sudo chmod 600 /root/.config/madame-aiguille-detection && echo enregistré'
+```
 
 ## Arborescence de la boutique
 
