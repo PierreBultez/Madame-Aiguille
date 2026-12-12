@@ -2,6 +2,7 @@
 # Bascule vers une version déjà envoyée dans releases/ (appelé par GitHub Actions, ou à la main pour un retour
 # arrière) : ssh <vps> 'bash -s -- <version>' < deploy/bascule.sh
 #
+# 0. Refuse une version qui n'a pas tous les patchs de sécurité de la version en ligne (FORCER_SANS_PATCHS=1).
 # 1. Branche les éléments partagés : app/etc/env.php, var/, pub/media/.
 # 2. Si la base ou la configuration importée doivent évoluer : mode maintenance, sauvegarde de la base, puis
 #    setup:upgrade --keep-generated (le code généré vient du build). Sinon, aucune coupure. Une maintenance déjà
@@ -31,6 +32,23 @@ fi
 magento() {
     sudo -u "$RUN_USER" php "$DIR/bin/magento" --no-ansi "$@"
 }
+
+# Patchs de sécurité Adobe : la nouvelle version doit porter au moins tous les patchs de la version en ligne. Empêche
+# surtout un retour arrière vers une version antérieure à un correctif (décembre 2026 : les quatre versions gardées
+# avant l'incident n'en avaient aucun). Dérogation consciente : FORCER_SANS_PATCHS=1.
+EN_LIGNE="$(readlink -f "$BASE/current" 2>/dev/null || true)"
+if [ -n "$EN_LIGNE" ] && [ -d "$EN_LIGNE/patches/adobe" ]; then
+    MANQUANTS="$(cd "$EN_LIGNE/patches/adobe" && for p in *.patch; do [ -f "$DIR/patches/adobe/$p" ] || echo "$p"; done)"
+    if [ -n "$MANQUANTS" ]; then
+        echo "Patchs de sécurité absents de $RELEASE (présents dans la version en ligne) :"
+        echo "$MANQUANTS" | sed 's/^/  - /'
+        if [ "${FORCER_SANS_PATCHS:-0}" != 1 ]; then
+            echo "Bascule annulée. Dérogation consciente : FORCER_SANS_PATCHS=1 (la faille corrigée redevient exploitable)."
+            exit 1
+        fi
+        echo "FORCER_SANS_PATCHS=1 : bascule maintenue malgré les patchs manquants."
+    fi
+fi
 
 ln -sfn "$BASE/shared/app/etc/env.php" "$DIR/app/etc/env.php"
 # Magento vérifie que app/etc est inscriptible avant d'écrire env.php ou config.php
